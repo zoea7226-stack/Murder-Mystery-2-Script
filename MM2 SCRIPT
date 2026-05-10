@@ -1,0 +1,320 @@
+local Players = game:GetService("Players")
+local localPlayer = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+-- CONFIG
+local selectedPlayer = nil
+local frozenPlayer = nil
+local predictionActive = false
+
+-- UI SETUP
+local gui = Instance.new("ScreenGui")
+gui.Name = "Zacy_MM2_Menu"
+gui.ResetOnSpawn = false
+gui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+-- RAINBOW MENU BUTTON (NO IMAGE)
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 45, 0, 45)
+openBtn.Position = UDim2.new(0.02, 0, 0.2, 0) 
+openBtn.BackgroundColor3 = Color3.new(0, 0, 0)
+openBtn.BorderSizePixel = 2
+openBtn.Text = "Z"
+openBtn.TextColor3 = Color3.new(1, 1, 1)
+openBtn.Font = Enum.Font.SourceSansBold
+openBtn.TextSize = 25
+openBtn.ZIndex = 100
+openBtn.Parent = gui
+
+-- MAIN FRAME
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 400, 0, 260) -- Slightly taller for branding
+mainFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+mainFrame.BorderSizePixel = 2
+mainFrame.Visible = false
+mainFrame.Draggable = true
+mainFrame.Active = true
+mainFrame.Parent = gui
+
+-- BRANDING LABEL
+local brandLabel = Instance.new("TextLabel")
+brandLabel.Size = UDim2.new(1, -80, 0, 25)
+brandLabel.Position = UDim2.new(0, 85, 0, 5)
+brandLabel.Text = "MM2 by Zacy"
+brandLabel.TextColor3 = Color3.new(1, 1, 1)
+brandLabel.Font = Enum.Font.SourceSansBold
+brandLabel.TextSize = 18
+brandLabel.BackgroundTransparency = 1
+brandLabel.Parent = mainFrame
+
+-- SIDEBAR TABS
+local tabFrame = Instance.new("Frame")
+tabFrame.Size = UDim2.new(0, 80, 1, 0)
+tabFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+tabFrame.Parent = mainFrame
+
+local mainTabBtn = Instance.new("TextButton")
+mainTabBtn.Size = UDim2.new(1, 0, 0, 40)
+mainTabBtn.Text = "Main"
+mainTabBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainTabBtn.TextColor3 = Color3.new(1,1,1)
+mainTabBtn.Parent = tabFrame
+
+local trollTabBtn = Instance.new("TextButton")
+trollTabBtn.Size = UDim2.new(1, 0, 0, 40)
+trollTabBtn.Position = UDim2.new(0, 0, 0, 45)
+trollTabBtn.Text = "Troll 🤣"
+trollTabBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+trollTabBtn.TextColor3 = Color3.new(1,1,1)
+trollTabBtn.Parent = tabFrame
+
+-- PAGES (Moved down slightly to fit Branding)
+local mainPage = Instance.new("Frame")
+mainPage.Size = UDim2.new(1, -90, 1, -40)
+mainPage.Position = UDim2.new(0, 85, 0, 35)
+mainPage.BackgroundTransparency = 1
+mainPage.Parent = mainFrame
+
+local trollPage = Instance.new("Frame")
+trollPage.Size = UDim2.new(1, -90, 1, -40)
+trollPage.Position = UDim2.new(0, 85, 0, 35)
+trollPage.BackgroundTransparency = 1
+trollPage.Visible = false
+trollPage.Parent = mainFrame
+
+-- PREDICTION & SHOOT LOGIC
+local function getPredictedPos(targetPart)
+    if not predictionActive then return targetPart.Position end
+    local velocity = targetPart.Velocity
+    local distance = (targetPart.Position - localPlayer.Character.HumanoidRootPart.Position).Magnitude
+    local timeToHit = distance / 155 
+    return targetPart.Position + (velocity * timeToHit)
+end
+
+local function shootMurderer()
+    local char = localPlayer.Character
+    local gun = char:FindFirstChild("Gun") or localPlayer.Backpack:FindFirstChild("Gun")
+    if not gun then return end
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= localPlayer and p.Character and (p.Character:FindFirstChild("Knife") or p.Backpack:FindFirstChild("Knife")) then
+            local target = p.Character:FindFirstChild("Head")
+            if target then
+                local aimPos = getPredictedPos(target)
+                if gun.Parent == localPlayer.Backpack then gun.Parent = char end
+                gun.Shoot:FireServer(CFrame.new(char.HumanoidRootPart.Position, aimPos), CFrame.new(aimPos))
+            end
+        end
+    end
+end
+
+-- BUTTON BUILDER
+local buttons = {}
+local function makeBtn(text, x, y, parent)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 145, 0, 32)
+    b.Position = UDim2.new(0, x, 0, y)
+    b.Text = text
+    b.BackgroundColor3 = Color3.new(0,0,0)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BorderSizePixel = 2
+    b.Parent = parent
+    table.insert(buttons, b)
+    return b
+end
+
+-- MAIN TAB CONTENT
+local toggleBtn = makeBtn("Visuals: OFF", 0, 0, mainPage)
+local shootBtn = makeBtn("SHOOT MURDERER", 0, 40, mainPage)
+local xrayBtn = makeBtn("Xray: OFF", 0, 80, mainPage)
+local gunEspBtn = makeBtn("Gun ESP: OFF", 0, 120, mainPage)
+local noclipBtn = makeBtn("Noclip: OFF", 155, 0, mainPage)
+local predictBtn = makeBtn("Predict: OFF", 155, 40, mainPage)
+local grabBtn = makeBtn("GRAB GUN", 155, 80, mainPage)
+local killAllBtn = makeBtn("KILL ALL: OFF", 155, 120, mainPage)
+
+-- TROLL TAB CONTENT
+local pList = Instance.new("ScrollingFrame")
+pList.Size = UDim2.new(1, 0, 0, 95)
+pList.Position = UDim2.new(0, 0, 0, 0)
+pList.CanvasSize = UDim2.new(0, 0, 5, 0)
+pList.BackgroundColor3 = Color3.new(0,0,0)
+pList.ScrollBarThickness = 4
+pList.Parent = trollPage
+
+local pUIList = Instance.new("UIListLayout")
+pUIList.Parent = pList
+
+local selectedLabel = Instance.new("TextLabel")
+selectedLabel.Size = UDim2.new(1, 0, 0, 20)
+selectedLabel.Position = UDim2.new(0, 0, 0, 100)
+selectedLabel.Text = "Target: None"
+selectedLabel.TextColor3 = Color3.new(1, 1, 0)
+selectedLabel.BackgroundTransparency = 1
+selectedLabel.Parent = trollPage
+
+local function updatePlayerList()
+    for _, v in pairs(pList:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= localPlayer then
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1, 0, 0, 25); b.Text = p.Name; b.BackgroundColor3 = Color3.fromRGB(40,40,40); b.TextColor3 = Color3.new(1,1,1); b.Parent = pList
+            b.MouseButton1Click:Connect(function() selectedPlayer = p; selectedLabel.Text = "Target: " .. p.Name end)
+        end
+    end
+end
+updatePlayerList()
+
+local freezeBtn = makeBtn("FREEZE PLAYER", 0, 130, trollPage)
+freezeBtn.Size = UDim2.new(1, 0, 0, 35)
+local flingBtn = makeBtn("FLING PLAYER", 0, 170, trollPage)
+flingBtn.Size = UDim2.new(1, 0, 0, 35)
+
+-- DUPE SHOOT / DOUBLE TAP
+local lastClick = 0
+shootBtn.MouseButton1Click:Connect(function()
+    local now = tick()
+    if now - lastClick < 0.3 then
+        local duplicate = Instance.new("TextButton")
+        duplicate.Name = "FloatingShoot"
+        duplicate.Size = UDim2.new(0, 100, 0, 100)
+        duplicate.Position = UDim2.new(0.5, 0, 0.5, 0)
+        duplicate.BackgroundColor3 = Color3.new(0,0,0)
+        duplicate.TextColor3 = Color3.new(1, 0, 0)
+        duplicate.Text = "TAP: SHOOT\nDBL: DELETE"
+        duplicate.Font = Enum.Font.SourceSansBold
+        duplicate.TextSize = 14
+        duplicate.BorderSizePixel = 2
+        duplicate.Draggable = true
+        duplicate.Active = true
+        duplicate.ZIndex = 200
+        duplicate.Parent = gui
+        
+        RunService.RenderStepped:Connect(function() if duplicate and duplicate.Parent then duplicate.BorderColor3 = Color3.fromHSV(tick() % 5 / 5, 1, 1) end end)
+        local lastDupeClick = 0
+        duplicate.MouseButton1Click:Connect(function()
+            local dNow = tick()
+            if dNow - lastDupeClick < 0.3 then duplicate:Destroy() else shootMurderer() end
+            lastDupeClick = dNow
+        end)
+    else shootMurderer() end
+    lastClick = now
+end)
+
+-- LOGIC LOOPS
+local active, xrayActive, gunEspActive, noclipActive, killAllActive, flinging = false, false, false, false, false, false
+
+RunService.Stepped:Connect(function()
+    local char = localPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    if noclipActive or flinging then
+        for _, v in pairs(char:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
+    end
+    if killAllActive then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= localPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                p.Character.HumanoidRootPart.CFrame = char.HumanoidRootPart.CFrame * CFrame.new(0, 0, -3)
+            end
+        end
+    end
+end)
+
+-- CONNECTIONS
+toggleBtn.MouseButton1Click:Connect(function() active = not active; toggleBtn.Text = "Visuals: "..(active and "ON" or "OFF") end)
+noclipBtn.MouseButton1Click:Connect(function() noclipActive = not noclipActive; noclipBtn.Text = "Noclip: "..(noclipActive and "ON" or "OFF") end)
+predictBtn.MouseButton1Click:Connect(function() predictionActive = not predictionActive; predictBtn.Text = "Predict: "..(predictionActive and "ON" or "OFF") end)
+killAllBtn.MouseButton1Click:Connect(function() killAllActive = not killAllActive; killAllBtn.Text = "KILL ALL: "..(killAllActive and "ON" or "OFF") end)
+gunEspBtn.MouseButton1Click:Connect(function() gunEspActive = not gunEspActive; gunEspBtn.Text = "Gun ESP: "..(gunEspActive and "ON" or "OFF") end)
+
+xrayBtn.MouseButton1Click:Connect(function()
+    xrayActive = not xrayActive; xrayBtn.Text = "Xray: "..(xrayActive and "ON" or "OFF")
+    for _, o in pairs(Workspace:GetDescendants()) do
+        if o:IsA("BasePart") and not o:IsDescendantOf(localPlayer.Character) and not o.Parent:FindFirstChildOfClass("Humanoid") then
+            if o.Name ~= "GunDrop" then o.Transparency = xrayActive and 0.5 or 0 end
+        end
+    end
+end)
+
+grabBtn.MouseButton1Click:Connect(function()
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        if (obj.Name == "GunDrop" or obj.Name == "Gun Drop") and localPlayer.Character then
+            local old = localPlayer.Character.HumanoidRootPart.CFrame
+            localPlayer.Character.HumanoidRootPart.CFrame = obj:GetPivot()
+            task.wait(0.2)
+            localPlayer.Character.HumanoidRootPart.CFrame = old; break
+        end
+    end
+end)
+
+freezeBtn.MouseButton1Click:Connect(function()
+    if not selectedPlayer or not selectedPlayer.Character then return end
+    if frozenPlayer == selectedPlayer then
+        for _, v in pairs(frozenPlayer.Character:GetDescendants()) do if v:IsA("BasePart") then v.Anchored = false end end
+        frozenPlayer = nil; freezeBtn.Text = "FREEZE PLAYER"
+    else
+        frozenPlayer = selectedPlayer
+        for _, v in pairs(frozenPlayer.Character:GetDescendants()) do if v:IsA("BasePart") then v.Anchored = true end end
+        freezeBtn.Text = "UNFREEZE PLAYER"
+    end
+end)
+
+flingBtn.MouseButton1Click:Connect(function()
+    if not selectedPlayer or flinging then return end
+    local targetChar = selectedPlayer.Character
+    if targetChar and localPlayer.Character and targetChar:FindFirstChild("HumanoidRootPart") then
+        flinging = true
+        local oldPos = localPlayer.Character.HumanoidRootPart.CFrame
+        local bva = Instance.new("BodyAngularVelocity", localPlayer.Character.HumanoidRootPart)
+        bva.AngularVelocity = Vector3.new(0, 99999, 0); bva.MaxTorque = Vector3.new(0, math.huge, 0); bva.P = 1000000
+        local start = tick()
+        while tick() - start < 2 do
+            task.wait()
+            if targetChar:FindFirstChild("HumanoidRootPart") then localPlayer.Character.HumanoidRootPart.CFrame = targetChar.HumanoidRootPart.CFrame * CFrame.new(0,0,0.5) end
+        end
+        bva:Destroy(); localPlayer.Character.HumanoidRootPart.CFrame = oldPos; flinging = false
+    end
+end)
+
+mainTabBtn.MouseButton1Click:Connect(function() mainPage.Visible = true; trollPage.Visible = false end)
+trollTabBtn.MouseButton1Click:Connect(function() mainPage.Visible = false; trollPage.Visible = true end)
+openBtn.MouseButton1Click:Connect(function() mainFrame.Visible = not mainFrame.Visible end)
+
+-- VISUALS LOOP
+task.spawn(function()
+    while true do
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= localPlayer and p.Character and p.Character:FindFirstChild("Head") then
+                if active then
+                    local char = p.Character
+                    local roleT, roleC = "Innocent", Color3.new(0, 1, 0)
+                    if char:FindFirstChild("Knife") or p.Backpack:FindFirstChild("Knife") then roleT, roleC = "MURDERER", Color3.new(1, 0, 0)
+                    elseif char:FindFirstChild("Gun") or p.Backpack:FindFirstChild("Gun") then roleT, roleC = "SHERIFF", Color3.new(0, 0.5, 1) end
+                    local bb = char.Head:FindFirstChild("TargetTag") or Instance.new("BillboardGui", char.Head)
+                    bb.Name, bb.Size, bb.AlwaysOnTop = "TargetTag", UDim2.new(0, 100, 0, 50), true
+                    local l = bb:FindFirstChild("Label") or Instance.new("TextLabel", bb)
+                    l.Name, l.BackgroundTransparency, l.Size, l.Text, l.TextColor3, l.Font, l.TextSize = "Label", 1, UDim2.new(1,0,1,0), roleT, roleC, Enum.Font.SourceSansBold, 18
+                elseif p.Character.Head:FindFirstChild("TargetTag") then p.Character.Head.TargetTag:Destroy() end
+            end
+        end
+        if gunEspActive then
+            for _, o in pairs(Workspace:GetDescendants()) do
+                if o.Name == "GunDrop" or o.Name == "Gun Drop" then
+                    local h = o:FindFirstChildOfClass("Highlight") or Instance.new("Highlight", o)
+                    h.FillColor = Color3.new(1,1,0)
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
+-- RAINBOW EFFECT
+RunService.RenderStepped:Connect(function()
+    local color = Color3.fromHSV(tick() % 5 / 5, 1, 1)
+    openBtn.BorderColor3 = color
+    mainFrame.BorderColor3 = color
+    brandLabel.TextColor3 = color -- Rainbow Title
+    for _, btn in pairs(buttons) do btn.BorderColor3 = color end
+end)
